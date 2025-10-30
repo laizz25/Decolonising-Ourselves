@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Decolonising Ourselves — Bingo Question Draw</title>
+<style>
+  :root{
+    --bg:#f8f5f1;--card:#fffaf5;--text:#2c2a28;--muted:#6b665f;
+    --euca:#2f6f6a;--terra:#c47a5a;--sand:#9c8b6e;--radius:18px;
+    --shadow:0 10px 28px rgba(0,0,0,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;color:var(--text);background:var(--bg);}
+  .wrap{max-width:1040px;margin:20px auto;padding:20px}
+  .badge{background:#eaf3f2;color:var(--euca);padding:6px 10px;border-radius:999px;font-weight:700;font-size:12px;letter-spacing:.3px}
+  h1{margin:10px 0 6px;font-size:clamp(22px,3.2vw,34px)}
+  .subtitle{color:var(--muted);margin:0 0 16px}
+  .grid{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+  .btn{appearance:none;border:0;border-radius:14px;padding:12px 18px;font-weight:800;color:#fff;background:var(--euca);cursor:pointer;box-shadow:0 6px 18px rgba(47,111,106,.22)}
+  .btn.secondary{background:var(--terra)}
+  .btn.ghost{background:transparent;color:var(--euca);border:2px solid var(--euca)}
+  .btn.timer{background:var(--sand)}
+  .btn[disabled]{opacity:.55;cursor:not-allowed}
+  .ball{width:min(220px,40vw);height:min(220px,40vw);margin:8px auto;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff,#e7efe8);border:6px solid #d3e6e2;color:var(--euca);font-weight:900;font-size:min(84px,14vw);}
+  .question{background:white;border:2px dashed #e6ddd4;border-radius:16px;padding:16px;min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center}
+  .qTitle{font-weight:800;color:var(--terra)}
+  .qText{font-size:clamp(18px,2.2vw,26px);font-weight:700;line-height:1.25}
+  .timer{height:10px;background:#e9e1d9;border-radius:999px;overflow:hidden}
+  .timer>span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--euca),var(--terra))}
+  .numbers{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .num{background:#ecf2f1;color:var(--euca);border-radius:10px;padding:8px 0;font-weight:800;text-align:center}
+  .num.used{background:#efe7df;color:#a79a8e;text-decoration:line-through}
+</style>
+</head>
+<body>
+<div class="wrap">
+<span class="badge">Reflection Activity</span>
+<h1>Decolonising Ourselves — Bingo Draw</h1>
+<p class="subtitle">Draw a number → Reveal → Start timer manually • No repeats</p>
+
+<div class="grid">
+<section class="card">
+  <div class="controls">
+    <button id="drawBtn" class="btn">🎲 Draw Number</button>
+    <button id="revealBtn" class="btn ghost" disabled>👁️ Reveal Question</button>
+    <button id="startTimerBtn" class="btn timer" disabled>▶️ Start Timer</button>
+    <button id="resetBtn" class="btn secondary">♻️ Reset</button>
+  </div>
+
+  <div id="ball" class="ball">—</div>
+
+  <div class="question">
+    <div>
+      <div class="qTitle" id="qTitle">Question</div>
+      <div class="qText" id="qText">Draw a number first to reveal its question.</div>
+    </div>
+  </div>
+  <div class="timer"><span id="timerBar"></span></div>
+</section>
+
+<aside class="card">
+  <h3>Numbers (1–20)</h3>
+  <div id="nums" class="numbers"></div>
+</aside>
+</div>
+</div>
+
+<script>
+const QUESTIONS=[
+ "What does 'decolonising ourselves' mean to you?",
+ "What do you picture when you hear 'professional'?",
+ "Why do Western ideas often feel 'normal'?",
+ "Name one value or habit from Western thinking.",
+ "How do you feel when someone challenges your beliefs?",
+ "Which knowledge is most respected in uni? Why?",
+ "Why do some people call knowledge 'academic' vs 'traditional'?",
+ "How might colonisation affect whose voices are heard?",
+ "How can we include Indigenous and non-Western knowledge more?",
+ "What does 'more than one right way' mean to you?",
+ "How does culture shape your idea of success?",
+ "How can careful listening help decolonise ourselves?",
+ "What could sharing power between cultures look like?",
+ "Why is it important to face history (e.g., Stolen Generations)?",
+ "How can we balance Western and other worldviews?",
+ "How could decolonising yourself make you a better professional?",
+ "What challenged or surprised you today?",
+ "One small step to act more inclusively?",
+ "How does learning from many worldviews make society stronger?",
+ "What does 'respecting different ways of knowing' mean to you?"
+];
+const drawBtn=document.getElementById("drawBtn"),
+revealBtn=document.getElementById("revealBtn"),
+startTimerBtn=document.getElementById("startTimerBtn"),
+resetBtn=document.getElementById("resetBtn"),
+ball=document.getElementById("ball"),
+qTitle=document.getElementById("qTitle"),
+qText=document.getElementById("qText"),
+timerBar=document.getElementById("timerBar"),
+nums=document.getElementById("nums");
+
+let remaining=[...Array(20).keys()].map(i=>i+1),
+selected=null,timerId=null;
+const numCells=[];
+for(let i=1;i<=20;i++){const d=document.createElement("div");d.className="num";d.textContent=i;nums.appendChild(d);numCells[i]=d;}
+
+function startTimer(ms=30000){stopTimer();timerBar.style.width="0%";
+const s=performance.now();function tick(n){const p=Math.min(100,((n-s)/ms)*100);timerBar.style.width=p+"%";
+if(p<100)timerId=requestAnimationFrame(tick);else timerId=null;}
+timerId=requestAnimationFrame(tick);}
+function stopTimer(){if(timerId)cancelAnimationFrame(timerId),timerId=null;}
+
+function drawNumber(){
+ if(selected!==null)return;
+ if(remaining.length===0){ball.textContent="✓";return;}
+ const i=Math.floor(Math.random()*remaining.length);
+ selected=remaining[i];
+ ball.textContent=selected;
+ qTitle.textContent="Question";
+ qText.textContent="Press Reveal to show question "+selected;
+ revealBtn.disabled=false;
+}
+
+function revealQuestion(){
+ if(selected===null)return;
+ const idx=remaining.indexOf(selected);
+ if(idx>-1)remaining.splice(idx,1);
+ numCells[selected].classList.add("used");
+ const q=QUESTIONS[selected-1];
+ qTitle.textContent="Question "+selected;
+ qText.textContent=q;
+ revealBtn.disabled=true;
+ startTimerBtn.disabled=false;
+}
+
+function resetAll(){
+ stopTimer();
+ remaining=[...Array(20).keys()].map(i=>i+1);
+ selected=null;
+ ball.textContent="—";
+ qTitle.textContent="Question";
+ qText.textContent="Draw a number first to reveal its question.";
+ timerBar.style.width="0%";
+ for(let i=1;i<=20;i++)numCells[i].classList.remove("used");
+ revealBtn.disabled=true;
+ startTimerBtn.disabled=true;
+}
+
+drawBtn.onclick=drawNumber;
+revealBtn.onclick=revealQuestion;
+startTimerBtn.onclick=()=>{startTimerBtn.disabled=true;startTimer();};
+resetBtn.onclick=resetAll;
+window.addEventListener("keydown",e=>{
+ if(e.code==="Space"){e.preventDefault();drawNumber();}
+ if(e.code==="Enter"){revealQuestion();}
+ if(e.key.toLowerCase()==="r"){resetAll();}
+});
+</script>
+</body>
+</html>
